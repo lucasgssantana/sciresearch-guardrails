@@ -2,12 +2,12 @@
 
 Verificação determinística zero-token, edição atômica de OOXML e isolamento de zonas de privacidade para pesquisa científica assistida por LLMs.
 
+[https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square]
+[https://img.shields.io/badge/License-MIT-1F2937?style=flat-square]
+[https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square]
+[https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square]
 
-
-
-
-
-[English](https://www.google.com/search?q=.%2FREADME.md) | Português (Brasil)
+[English](./README.md) | Português (Brasil)
 
 ## Visão Geral
 
@@ -134,4 +134,4 @@ sciresearch-hygiene --verify --target .
 
 ## Citação e Licença
 
-Para citar o `sciresearch-guardrails` em fluxos acadêmicos ou de engenharia clínica, consulte [CITATION.cff](https://www.google.com/search?q=.%2FCITATION.cff). Distribuído sob a [Licença MIT](https://www.google.com/search?q=.%2FLICENSE).
+Para citar o `sciresearch-guardrails` em fluxos acadêmicos ou de engenharia clínica, consulte [CITATION.cff](./CITATION.cff). Distribuído sob a [Licença MIT](./LICENSE).

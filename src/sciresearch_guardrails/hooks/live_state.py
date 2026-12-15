@@ -116,7 +116,7 @@ def write_live_state(cwd: Path) -> int:
 
     ts_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines: list[str] = [
-        f"# LIVE_STATE (Post-Compact Disk Snapshot — {ts_str})",
+        f"# LIVE_STATE (Post-Compact Disk Snapshot - {ts_str})",
         f"- Workspace: `{cwd.as_posix()}`",
     ]
     if branch is not None:

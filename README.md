@@ -1,17 +1,32 @@
-# sciresearch-guardrails
+<h1><img src="./docs/assets/agent.png" width="100%" alt="SciResearch Guardrails — Trust, but verify."></h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square" alt="Python">
+  <img src="https://img.shields.io/badge/License-MIT-1F2937?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square" alt="Architecture">
+  <img src="https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square" alt="Quality">
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="./README.pt-BR.md">PT-BR</a> &nbsp; | &nbsp; <a href="#architecture">Architecture</a> · <a href="#quickstart">Quickstart</a>
+</p>
 
 Deterministic zero-token verification, atomic OOXML surgery, and privacy zone isolation for LLM-assisted scientific research.
-
-![Python](https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-1F2937?style=flat-square)
-![Architecture](https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square)
-![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square)
-
-English (default) | [Português (Brasil)](./README.pt-BR.md)
 
 ## Overview
 
 `sciresearch-guardrails` moves high-risk verification steps out of probabilistic LLM context windows and into deterministic Python tooling. Instead of spending tokens asking a model to inspect its own citations, check CSV numeric parity, rewrite `.docx` XML safely, or audit repository hygiene, each invariant is enforced locally by typed CLIs, agent lifecycle hooks, and automated test suites.
+
+### The phantom participant
+
+The paper reports 121 participants. The CSV accounts for 120. Before crossing the bridge, the agent checks the numbers. A small Python example illustrates the mismatch.
+
+```python
+paper_n, csv_n = 121, 120
+
+if paper_n != csv_n:
+    raise ValueError("DIVERGENCIA_N_AMOSTRAL")
+```
 
 ## Architecture
 

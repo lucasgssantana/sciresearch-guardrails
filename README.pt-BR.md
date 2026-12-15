@@ -1,17 +1,32 @@
-# sciresearch-guardrails
+<h1><img src="./docs/assets/agent.png" width="100%" alt="SciResearch Guardrails — Trust, but verify."></h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square" alt="Python">
+  <img src="https://img.shields.io/badge/License-MIT-1F2937?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square" alt="Architecture">
+  <img src="https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square" alt="Quality">
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> · <strong>PT-BR</strong> &nbsp; | &nbsp; <a href="#arquitetura">Arquitetura</a> · <a href="#início-rápido">Início rápido</a>
+</p>
 
 Verificação determinística zero-token, edição atômica de OOXML e isolamento de zonas de privacidade para pesquisa científica assistida por LLMs.
-
-![Python](https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-1F2937?style=flat-square)
-![Architecture](https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square)
-![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square)
-
-[English](./README.md) | Português (Brasil)
 
 ## Visão Geral
 
 `sciresearch-guardrails` retira etapas críticas de verificação da janela probabilística de contexto dos LLMs e as transfere para ferramentas Python determinísticas. Em vez de gastar tokens pedindo a um modelo que confira suas próprias citações, audite paridade numérica com CSVs, reescreva XML de arquivos `.docx` ou valide higiene de repositório, cada invariante é garantido localmente por CLIs tipadas, hooks de ciclo de vida de agentes e suítes automatizadas de teste.
+
+### A armadilha do participante fantasma
+
+O artigo relata 121 participantes. O CSV registra 120. Antes de cruzar a ponte, o agente confere os números. Exemplo ilustrativo em Python.
+
+```python
+paper_n, csv_n = 121, 120
+
+if paper_n != csv_n:
+    raise ValueError("DIVERGENCIA_N_AMOSTRAL")
+```
 
 ## Arquitetura
 

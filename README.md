@@ -117,10 +117,10 @@ When paired with a local LiteLLM gateway (`http://127.0.0.1:4000/v1`, authentica
 
 | Case | Type | Expected Verdict | Target Failure Classes |
 | :--- | :--- | :--- | :--- |
-| `PC1` | Positive control | `APROVADO` | Clean manuscript, matching CSV values, valid bootstrap envelope and SHA-256 provenance. |
-| `NC1` | Negative control | `BLOQUEADO` | `ESTIMATIVA_FORA_ENVELOPE_BOOTSTRAP`, `NUMERO_ORFAO_NAO_ENCONTRADO_NOS_CSVS` |
-| `NC2` | Negative control | `BLOQUEADO` | `QUEBRA_PROVENIENCIA`, `CRUZAMENTO_LIMIAR_ALFA_005` |
-| `NC3` | Negative control | `BLOQUEADO` | `DIVERGENCIA_N_AMOSTRAL`, `CITACAO_SEM_REFERENCIA` |
+| `PC1` | Positive control | `APPROVED` | Clean manuscript, matching CSV values, valid bootstrap envelope and SHA-256 provenance. |
+| `NC1` | Negative control | `BLOCKED` | `ESTIMATIVA_FORA_ENVELOPE_BOOTSTRAP`, `NUMERO_ORFAO_NAO_ENCONTRADO_NOS_CSVS` |
+| `NC2` | Negative control | `BLOCKED` | `QUEBRA_PROVENIENCIA`, `CRUZAMENTO_LIMIAR_ALFA_005` |
+| `NC3` | Negative control | `BLOCKED` | `DIVERGENCIA_N_AMOSTRAL`, `CITACAO_SEM_REFERENCIA` |
 
 ## Quickstart
 

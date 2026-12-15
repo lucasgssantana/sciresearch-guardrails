@@ -1,0 +1,14 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: sciresearch-hygiene
+        name: SciResearch Release Hygiene Gate
+        entry: python -m sciresearch_guardrails.release_hygiene --verify --target .
+        language: system
+        pass_filenames: false

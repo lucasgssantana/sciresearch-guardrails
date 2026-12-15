@@ -1,0 +1,52 @@
+# Example LiteLLM Proxy configuration with fail-closed Closed Zone vs. Open Zone isolation.
+# Verify and apply via: sciresearch-proxy harden --target path/to/config.yaml
+
+litellm_settings:
+  drop_params: true
+  cache: false
+  set_verbose: false
+  request_timeout: 360
+
+model_list:
+  # Closed Zone: clinical, ethical-board, and sensitive research workflows
+  - model_name: closed-research
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_base: os.environ/CLOSED_ZONE_API_BASE
+      api_key: os.environ/CLOSED_ZONE_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: closed-tools
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_base: os.environ/CLOSED_ZONE_API_BASE
+      api_key: os.environ/CLOSED_ZONE_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: closed-fast
+    litellm_params:
+      model: anthropic/claude-haiku-4-20250514
+      api_base: os.environ/CLOSED_ZONE_API_BASE
+      api_key: os.environ/CLOSED_ZONE_API_KEY
+      timeout: 180
+      stream_timeout: 120
+
+  # Open Zone: public web tasks only (never receives sensitive research inputs)
+  - model_name: open-web
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_base: os.environ/OPEN_ZONE_API_BASE
+      api_key: os.environ/OPEN_ZONE_API_KEY
+      timeout: 60
+
+router_settings:
+  routing_strategy: "least-busy"
+  num_retries: 1
+  allowed_fails: 2
+  cooldown_time: 30
+  retry_after: 8
+  fallbacks:
+    - closed-research: ["closed-fast"]
+    - closed-tools: ["closed-fast"]

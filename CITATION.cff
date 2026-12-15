@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software in academic work, please cite it using the metadata below."
+title: "SciResearch Guardrails: Deterministic Zero-Token Verification and Privacy Isolation for LLM-Assisted Scientific Research"
+type: software
+version: "0.1.0"
+date-released: "2026-12-08"
+license: MIT
+authors:
+  - family-names: "Silva de Santana"
+    given-names: "Lucas Gabriel"
+    orcid: "https://orcid.org/0009-0001-5977-775X"
+keywords:
+  - "scientific verification"
+  - "citation audit"
+  - "privacy isolation"
+  - "ooxml"
+  - "reproducibility"

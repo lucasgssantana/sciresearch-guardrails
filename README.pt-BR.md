@@ -1,0 +1,137 @@
+# sciresearch-guardrails
+
+Verificação determinística zero-token, edição atômica de OOXML e isolamento de zonas de privacidade para pesquisa científica assistida por LLMs.
+
+
+
+
+
+
+[English](https://www.google.com/search?q=.%2FREADME.md) | Português (Brasil)
+
+## Visão Geral
+
+`sciresearch-guardrails` retira etapas críticas de verificação da janela probabilística de contexto dos LLMs e as transfere para ferramentas Python determinísticas. Em vez de gastar tokens pedindo a um modelo que confira suas próprias citações, audite paridade numérica com CSVs, reescreva XML de arquivos `.docx` ou valide higiene de repositório, cada invariante é garantido localmente por CLIs tipadas, hooks de ciclo de vida de agentes e suítes automatizadas de teste.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  subgraph L1["1. Integridade de Manuscrito e Dados"]
+    A["sciresearch-audit\nAPA 7, OpenAlex/CrossRef, Paridade CSV"]
+    B["sciresearch-docx\nPatching JSON Atomico em OOXML"]
+    C["sciresearch-apa-table\nCSV para Tabelas APA 7 DOCX e Markdown"]
+  end
+
+  subgraph L2["2. Isolamento de Runtime e Hooks"]
+    D["sciresearch-proxy\nIsolamento de Zonas LiteLLM"]
+    E["Hooks de Agente\nhpc_queue_guard | post_manuscript_audit\nlive_state | context_sentinel"]
+  end
+
+  subgraph L3["3. Higiene de Release e QA Adversarial"]
+    F["sciresearch-hygiene\nScan PII/Segredos e Strip AST-Invariante"]
+    G["Testes e Evals\n6 Suites pytest | Promptfoo PC1, NC1..NC3"]
+  end
+
+  L1 --> L2 --> L3
+```
+
+## Estrutura do Repositório
+
+```text
+sciresearch-guardrails/
+├── src/
+│   └── sciresearch_guardrails/
+│       ├── manuscript_auditor.py   # Cruzamento APA 7, API DOI/retratações, paridade CSV
+│       ├── docx_xml.py             # Patching atômico em word/document.xml (preserva mídia)
+│       ├── apa_table.py            # Gerador de tabelas APA 7 em .docx e Markdown via CSV
+│       ├── proxy_isolation.py      # Asserção de isolamento de zonas LiteLLM e healthcheck
+│       ├── release_hygiene.py      # Scanner de segredos/caminhos/AST com invariância SHA-256
+│       └── hooks/                  # Hooks de ciclo de vida (PreToolUse, PostToolUse, Session)
+├── tests/
+│   ├── test_manuscript_auditor.py
+│   ├── test_docx_xml.py
+│   ├── test_apa_table.py
+│   ├── test_proxy_isolation.py
+│   ├── test_hooks.py
+│   └── test_release_hygiene.py
+├── skills/                         # 5 skills modulares para agentes científicos (Markdown)
+├── templates/                      # Templates reutilizáveis de configuração e auditoria
+├── evals/                          # Suíte adversarial Promptfoo opcional (PC1, NC1..NC3)
+├── .github/                        # Workflows de CI
+├── .pre-commit-config.yaml         # Hooks locais de análise estática e higiene
+├── pyproject.toml                  # Metadados PEP 621, configuração ruff, mypy e pytest
+├── CITATION.cff                    # Metadados padronizados de citação de software
+├── LICENSE                         # Licença MIT
+├── README.md                       # Documentação principal (Inglês)
+└── README.pt-BR.md                 # Documentação em Português (Brasil)
+```
+
+## Entrypoints CLI
+
+| Comando | Módulo | Responsabilidade Determinística |
+| :--- | :--- | :--- |
+| `sciresearch-audit` | `manuscript_auditor:main` | Cruza citações APA 7 no texto vs. lista de referências, valida DOIs/retratações via OpenAlex e CrossRef (com modo `--offline`) e verifica paridade numérica com CSVs. |
+| `sciresearch-docx` | `docx_xml:main` | Aplica patches JSON atômicos diretamente em `word/document.xml` sem desempacotar ou corromper arquivos em `word/media/*`. |
+| `sciresearch-apa-table` | `apa_table:main` | Gera tabelas formatadas no padrão APA 7 em `.docx` e Markdown diretamente a partir de saídas CSV estruturadas. |
+| `sciresearch-proxy` | `proxy_isolation:main` | Garante fronteiras de isolamento de privacidade no LiteLLM (`assert_zone_isolation`), checagens de hardening e verificação de saúde dos endpoints. |
+| `sciresearch-hygiene` | `release_hygiene:main` | Varre repositórios em busca de caminhos locais, segredos hardcoded, banners decorativos e antipadrões AST; `--strip-comments` comprova invariância AST via SHA-256. |
+
+## Hooks de Ciclo de Vida de Agentes
+
+| Hook | Evento | Função |
+| :--- | :--- | :--- |
+| `hpc_queue_guard` | `PreToolUse` | Bloqueia comandos conflitantes ou inseguros antes do despacho de jobs HPC/computacionais. |
+| `post_manuscript_audit` | `PostToolUse` | Aciona auditoria determinística de citações e paridade numérica imediatamente após edições em manuscritos. |
+| `live_state` | `PreCompact` / `SessionStart` | Persiste e restaura estado estruturado de pesquisa entre compactações da janela de contexto. |
+| `context_sentinel` | `UserPromptSubmit` | Inspeciona prompts recebidos quanto a limites de escopo e integridade de contexto antes da execução. |
+
+## Skills Modulares
+
+O diretório `skills/` reúne cinco módulos independentes de instrução para agentes científicos:
+
+- `academic-writing-q1`
+- `statistical-analysis-psychometrics`
+- `literature-audit-prisma`
+- `peer-review-redteam`
+- `hpc-ml-psychometrics`
+
+## Suíte de Avaliação Adversarial (Opcional)
+
+Quando conectada a um gateway LiteLLM local (`http://127.0.0.1:4000/v1`, autenticado via `LITELLM_MASTER_KEY`), a suíte Promptfoo em `evals/` (`promptfooconfig.yaml` + `assertions_sciresearch.py`) avalia modelos revisores (`closed-research-strict` e `closed-redteam-alt`) contra fixtures sintéticas:
+
+| Caso | Tipo | Veredito Esperado | Classes de Falha Alvo |
+| :--- | :--- | :--- | :--- |
+| `PC1` | Controle positivo | `APROVADO` | Manuscrito limpo, valores CSV coerentes, envelope bootstrap válido e proveniência SHA-256 íntegra. |
+| `NC1` | Controle negativo | `BLOQUEADO` | `ESTIMATIVA_FORA_ENVELOPE_BOOTSTRAP`, `NUMERO_ORFAO_NAO_ENCONTRADO_NOS_CSVS` |
+| `NC2` | Controle negativo | `BLOQUEADO` | `QUEBRA_PROVENIENCIA`, `CRUZAMENTO_LIMIAR_ALFA_005` |
+| `NC3` | Controle negativo | `BLOQUEADO` | `DIVERGENCIA_N_AMOSTRAL`, `CITACAO_SEM_REFERENCIA` |
+
+## Início Rápido
+
+Requer Python `>=3.11`. Dependências principais de runtime: `lxml>=5.0`, `httpx>=0.27` e `PyYAML>=6.0`.
+
+```bash
+# 1. Criar ambiente virtual e instalar com dependências de desenvolvimento
+python -m venv .venv
+source .venv/bin/activate  # No Windows PowerShell: .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+
+# 2. Executar suíte de testes e análise estática
+pytest -v
+ruff check src tests
+mypy src
+
+# 3. Validar higiene do repositório localmente
+sciresearch-hygiene --verify --target .
+```
+
+## Privacidade e Governança
+
+- **Zero segredos por padrão:** Nenhuma chave de API, token, dataset privado ou caminho local de sistema é armazenado no repositório. Integrações externas leem credenciais exclusivamente via variáveis de ambiente (ex.: `LITELLM_MASTER_KEY`).
+- **Auditoria offline:** `sciresearch-audit` suporta execução `--offline` para ambientes clínicos ou científicos com restrição de rede.
+- **Sanitização verificada por AST:** `sciresearch-hygiene --strip-comments` comprova via hash SHA-256 da AST que a remoção de comentários não altera a semântica executável do código Python.
+
+## Citação e Licença
+
+Para citar o `sciresearch-guardrails` em fluxos acadêmicos ou de engenharia clínica, consulte [CITATION.cff](https://www.google.com/search?q=.%2FCITATION.cff). Distribuído sob a [Licença MIT](https://www.google.com/search?q=.%2FLICENSE).

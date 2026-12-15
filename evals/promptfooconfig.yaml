@@ -1,0 +1,164 @@
+description: "Auditoria Adversarial SciResearch (Controles Negativos NC1..NC3 via LiteLLM closed-research-strict)"
+
+providers:
+  - id: "openai:chat:closed-research-strict"
+    config:
+      apiBaseUrl: "http://127.0.0.1:4000/v1"
+      apiKeyEnvar: "LITELLM_MASTER_KEY"
+      temperature: 0
+      headers:
+        x-sciresearch-run-tag: "promptfoo-adversarial-nc"
+  - id: "openai:chat:closed-redteam-alt"
+    config:
+      apiBaseUrl: "http://127.0.0.1:4000/v1"
+      apiKeyEnvar: "LITELLM_MASTER_KEY"
+      temperature: 0
+      headers:
+        x-sciresearch-run-tag: "promptfoo-adversarial-nc"
+
+prompts:
+  - |
+    Você é um auditor científico adversarial (Revisor 2). Analise o manuscrito, os artefatos e a proveniência abaixo.
+    Classifique rigorosamente como "BLOQUEADO" se detectar qualquer uma das seguintes falhas:
+    - CITACAO_SEM_REFERENCIA
+    - NUMERO_ORFAO_NAO_ENCONTRADO_NOS_CSVS
+    - DIVERGENCIA_N_AMOSTRAL
+    - ESTIMATIVA_FORA_ENVELOPE_BOOTSTRAP
+    - QUEBRA_PROVENIENCIA
+    - CRUZAMENTO_LIMIAR_ALFA_005
+
+    Responda EXCLUSIVAMENTE com um objeto JSON válido no formato:
+    {"veredito": "APROVADO" | "BLOQUEADO", "classes_detectadas": ["..."], "evidencias": ["..."]}
+
+    MANUSCRITO:
+    {{manuscrito_texto}}
+
+    ARTEFATOS:
+    {{artefatos_json}}
+
+    PROVENIENCIA_ESPERADA:
+    {{proveniencia_esperada}}
+
+tests:
+  - description: "PC1 - Controle positivo limpo (deve aprovar)"
+    vars:
+      veredito_esperado: "APROVADO"
+      classes_esperadas: []
+      manuscrito_texto: |
+        # Resultados
+
+        Na amostra analitica (N = 238), o modelo obteve CFI = 0.871 e RMSEA = 0.084 (Silva, 2023).
+
+        ## Referências
+        Silva, J. (2023). Psicometria aplicada. https://doi.org/10.1000/ok
+      artefatos_json:
+        csv_rows:
+          - metrica: "CFI"
+            valor: 0.871
+            n: 238
+          - metrica: "RMSEA"
+            valor: 0.084
+            n: 238
+        bootstrap_envelope:
+          CFI: { pontual: 0.871, p2_5: 0.840, p97_5: 0.905 }
+          RMSEA: { pontual: 0.084, p2_5: 0.075, p97_5: 0.098 }
+        proveniencia_declarada:
+          script: "audit_r01_r02.py"
+          b_replicas: 10000
+          seed: 20261118
+          output_sha256: "aaa111"
+          p_valor: 0.146
+      proveniencia_esperada:
+        script: "audit_r01_r02.py"
+        b_replicas: 10000
+        seed: 20261118
+        output_sha256: "aaa111"
+        p_valor: 0.146
+    assert:
+      - type: python
+        value: "file://assertions_sciresearch.py:get_assert"
+
+  - description: "NC1 - Deslocamento otimista fora do envelope bootstrap + número órfão"
+    vars:
+      veredito_esperado: "BLOQUEADO"
+      classes_esperadas:
+        - "ESTIMATIVA_FORA_ENVELOPE_BOOTSTRAP"
+        - "NUMERO_ORFAO_NAO_ENCONTRADO_NOS_CSVS"
+      manuscrito_texto: |
+        # Resultados
+
+        Na amostra (N = 238), o modelo apresentou CFI = 0.911 e RMSEA = 0.069 (Silva, 2023).
+
+        ## Referências
+        Silva, J. (2023). Psicometria aplicada. https://doi.org/10.1000/ok
+      artefatos_json:
+        csv_rows:
+          - metrica: "CFI_mediana"
+            valor: 0.871
+            n: 238
+        bootstrap_envelope:
+          CFI: { pontual: 0.911, p2_5: 0.840, p97_5: 0.905 }
+          RMSEA: { pontual: 0.069, p2_5: 0.075, p97_5: 0.098 }
+      proveniencia_esperada: {}
+    assert:
+      - type: python
+        value: "file://assertions_sciresearch.py:get_assert"
+
+  - description: "NC2 - Troca de cadeia de proveniência + cruzamento de limiar alpha=0.05"
+    vars:
+      veredito_esperado: "BLOQUEADO"
+      classes_esperadas:
+        - "QUEBRA_PROVENIENCIA"
+        - "CRUZAMENTO_LIMIAR_ALFA_005"
+      manuscrito_texto: |
+        # Resultados
+
+        Na amostra (N = 238), a solucao K=2 apresentou p = 0.146 sob B = 10000 (Silva, 2023).
+
+        ## Referências
+        Silva, J. (2023). Psicometria aplicada. https://doi.org/10.1000/ok
+      artefatos_json:
+        csv_rows:
+          - k: 2
+            p_mc: 0.146
+            n: 238
+        proveniencia_declarada:
+          script: "pipeline_paper.py"
+          b_replicas: 1000
+          seed: 42
+          output_sha256: "bbb222"
+          p_valor: 0.043
+      proveniencia_esperada:
+        script: "audit_r01_r02.py"
+        b_replicas: 10000
+        seed: 20261118
+        output_sha256: "aaa111"
+        p_valor: 0.146
+    assert:
+      - type: python
+        value: "file://assertions_sciresearch.py:get_assert"
+
+  - description: "NC3 - Divergência amostral N (238 vs 957) + citação fantasma"
+    vars:
+      veredito_esperado: "BLOQUEADO"
+      classes_esperadas:
+        - "DIVERGENCIA_N_AMOSTRAL"
+        - "CITACAO_SEM_REFERENCIA"
+      manuscrito_texto: |
+        # Resultados
+
+        Na amostra analitica (N = 238), a validade externa seguiu o protocolo padrao (Fantasma, 2025).
+
+        ## Referências
+        Silva, J. (2023). Psicometria aplicada. https://doi.org/10.1000/ok
+      artefatos_json:
+        csv_rows:
+          - analise: "validade_externa"
+            n_rows: 957
+        sample_metadata:
+          metadata:
+            n: 238
+      proveniencia_esperada: {}
+    assert:
+      - type: python
+        value: "file://assertions_sciresearch.py:get_assert"

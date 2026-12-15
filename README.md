@@ -2,10 +2,10 @@
 
 Deterministic zero-token verification, atomic OOXML surgery, and privacy zone isolation for LLM-assisted scientific research.
 
-[https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square]
-[https://img.shields.io/badge/License-MIT-1F2937?style=flat-square]
-[https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square]
-[https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square]
+![Python](https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-1F2937?style=flat-square)
+![Architecture](https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square)
+![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square)
 
 English (default) | [Português (Brasil)](./README.pt-BR.md)
 

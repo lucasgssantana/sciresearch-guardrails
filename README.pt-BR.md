@@ -2,10 +2,10 @@
 
 Verificação determinística zero-token, edição atômica de OOXML e isolamento de zonas de privacidade para pesquisa científica assistida por LLMs.
 
-[https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square]
-[https://img.shields.io/badge/License-MIT-1F2937?style=flat-square]
-[https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square]
-[https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square]
+![Python](https://img.shields.io/badge/Python-3.11%2B-111827?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-1F2937?style=flat-square)
+![Architecture](https://img.shields.io/badge/Architecture-Zero--Token%20Guardrails-374151?style=flat-square)
+![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20ruff%20%7C%20mypy-1E4E79?style=flat-square)
 
 [English](./README.md) | Português (Brasil)
 

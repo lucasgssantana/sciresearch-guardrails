@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sciresearch-guardrails"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic zero-token verification, OOXML surgery, project orchestration isolation, and privacy guardrails for LLM-assisted scientific research."
 readme = "README.md"
 requires-python = ">=3.11"

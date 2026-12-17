@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sciresearch_guardrails.manuscript_auditor import (
     CITATION_MISSING_REF,
+    METRIC_BINDING_MISMATCH,
     ORPHAN_NUMBER,
     REF_HEADING_RE,
     UNUSED_REFERENCE,
@@ -94,9 +95,10 @@ def main() -> None:
 
     missing_refs = [r for r in cross_rows if r["status"] == CITATION_MISSING_REF]
     unused_refs = [r for r in cross_rows if r["status"] == UNUSED_REFERENCE]
+    binding_mismatches = [r for r in num_rows if r["parity_status"] == METRIC_BINDING_MISMATCH]
     orphan_nums = [r for r in num_rows if r["parity_status"] == ORPHAN_NUMBER]
 
-    total_alerts = len(missing_refs) + len(unused_refs) + len(orphan_nums)
+    total_alerts = len(missing_refs) + len(unused_refs) + len(binding_mismatches) + len(orphan_nums)
     if total_alerts == 0:
         sys.exit(0)
 
@@ -105,6 +107,11 @@ def main() -> None:
         items.append(f"{CITATION_MISSING_REF}: {r['key']} ({r['citation_sample']})")
     for r in unused_refs:
         items.append(f"{UNUSED_REFERENCE}: {r['key']} ({r['ref_id']})")
+    for r in binding_mismatches:
+        items.append(
+            f"{METRIC_BINDING_MISMATCH}: L{r['line']} {r['metric']}={r['reported_value']} "
+            f"(found in {r['csv_origin']})"
+        )
     for r in orphan_nums:
         items.append(f"{ORPHAN_NUMBER}: L{r['line']} {r['metric']}={r['reported_value']}")
 
@@ -114,7 +121,7 @@ def main() -> None:
     msg = (
         f"[Post-Edit Manuscript Audit] {total_alerts} alert(s) in `{file_path.name}` "
         f"(missing_refs={len(missing_refs)}, unused_refs={len(unused_refs)}, "
-        f"orphan_numbers={len(orphan_nums)}): {sample}{extra}. "
+        f"binding_mismatches={len(binding_mismatches)}, orphan_numbers={len(orphan_nums)}): {sample}{extra}. "
         f'Run `sciresearch-audit "{file_path.as_posix()}"{csv_flag}` for full DOI verification.'
     )
 

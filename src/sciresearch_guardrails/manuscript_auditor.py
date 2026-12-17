@@ -9,6 +9,7 @@ import sys
 import unicodedata
 import urllib.parse
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ OFFLINE_SKIPPED = "OFFLINE_SKIPPED"
 
 EXACT_PARITY = "EXACT_PARITY"
 ROUNDING_PARITY = "ROUNDING_PARITY"
+METRIC_BINDING_MISMATCH = "METRIC_BINDING_MISMATCH"
 ORPHAN_NUMBER = "ORPHAN_NUMBER"
 NO_CSV_PROVIDED = "NO_CSV_PROVIDED"
 
@@ -505,8 +507,165 @@ def verify_references_external(
     return results
 
 
-def index_csv_numbers(csv_targets: list[Path]) -> list[tuple[float, str]]:
-    """Index numeric cells across CSV files or directories for parity checking."""
+@dataclass(frozen=True)
+class CsvNumberEntry:
+    """Indexed numeric cell with column and row semantic metadata for binding checks."""
+
+    value: float
+    origin: str
+    column: str
+    column_norm: str
+    row_labels: tuple[str, ...]
+
+
+_METRIC_ALIASES: dict[str, str] = {
+    "roc_auc": "roc_auc",
+    "rocauc": "roc_auc",
+    "auroc": "roc_auc",
+    "pr_auc": "pr_auc",
+    "prauc": "pr_auc",
+    "auprc": "pr_auc",
+    "auc": "auc",
+    "balanced_accuracy": "balanced_accuracy",
+    "bal_acc": "balanced_accuracy",
+    "bacc": "balanced_accuracy",
+    "brier_score": "brier",
+    "brier": "brier",
+    "ece": "ece",
+    "mcc": "mcc",
+    "cronbach_s_alpha": "alpha",
+    "cronbachs_alpha": "alpha",
+    "cronbach_alpha": "alpha",
+    "cronbach_s_alfa": "alpha",
+    "cronbachs_alfa": "alpha",
+    "cronbach_alfa": "alpha",
+    "cronbach": "alpha",
+    "alpha": "alpha",
+    "alfa": "alpha",
+    "mcdonald_s_omega": "omega",
+    "mcdonalds_omega": "omega",
+    "mcdonald_omega": "omega",
+    "omega": "omega",
+    "rmsea": "rmsea",
+    "srmr": "srmr",
+    "cfi": "cfi",
+    "tli": "tli",
+    "nnfi": "tli",
+    "gfi": "gfi",
+    "agfi": "agfi",
+    "sd": "sd",
+    "dp": "sd",
+    "std": "sd",
+    "std_dev": "sd",
+    "stdev": "sd",
+    "desvio_padrao": "sd",
+    "m": "mean",
+    "mean": "mean",
+    "media": "mean",
+    "p": "p",
+    "p_value": "p",
+    "pvalue": "p",
+    "pval": "p",
+    "p_val": "p",
+    "r": "r",
+    "pearson_r": "r",
+    "spearman_r": "r",
+    "corr": "r",
+    "d": "d",
+    "cohen_d": "d",
+    "cohens_d": "d",
+    "g": "g",
+    "hedges_g": "g",
+    "ci95_low": "ci_low",
+    "ci_95_low": "ci_low",
+    "ci_low": "ci_low",
+    "ci_lower": "ci_low",
+    "ci95_lower": "ci_low",
+    "lci": "ci_low",
+    "lower": "ci_low",
+    "lower_ci": "ci_low",
+    "ic_low": "ci_low",
+    "ic_inf": "ci_low",
+    "ci95_high": "ci_high",
+    "ci_95_high": "ci_high",
+    "ci_high": "ci_high",
+    "ci_upper": "ci_high",
+    "ci95_upper": "ci_high",
+    "uci": "ci_high",
+    "upper": "ci_high",
+    "upper_ci": "ci_high",
+    "ic_high": "ci_high",
+    "ic_sup": "ci_high",
+}
+
+_GENERIC_VALUE_COLUMNS: set[str] = {
+    "val",
+    "value",
+    "estimate",
+    "est",
+    "score",
+    "stat",
+    "statistic",
+    "point_estimate",
+    "result",
+    "observed",
+    "valor",
+    "estimativa",
+}
+
+
+def _norm_token(raw: str) -> str:
+    stripped = (raw or "").strip()
+    if stripped == "α":
+        return "alpha"
+    if stripped == "ω":
+        return "omega"
+    cleaned = _norm_text(stripped)
+    cleaned = re.sub(r"[^a-z0-9]+", "_", cleaned).strip("_")
+    return cleaned
+
+
+def _canonical_metric(raw: str) -> str:
+    tok = _norm_token(raw)
+    if tok in _METRIC_ALIASES:
+        return _METRIC_ALIASES[tok]
+    # Handle prefixed/suffixed variants such as cfi_robust, rmsea_scaled, ci_95_low
+    for alias, canon in _METRIC_ALIASES.items():
+        if len(alias) >= 3 and (tok.startswith(f"{alias}_") or tok.endswith(f"_{alias}")):
+            return canon
+    return tok
+
+
+def _compatible_canonicals(metric_label: str) -> set[str]:
+    canon = _canonical_metric(metric_label)
+    if canon == "auc":
+        return {"auc", "roc_auc", "pr_auc"}
+    if canon == "roc_auc":
+        return {"roc_auc", "auc"}
+    if canon == "pr_auc":
+        return {"pr_auc", "auc"}
+    return {canon} if canon else set()
+
+
+def _entry_binds_metric(entry: CsvNumberEntry, metric_label: str) -> bool:
+    compat = _compatible_canonicals(metric_label)
+    if not compat:
+        return True
+
+    col_canon = _canonical_metric(entry.column)
+    if col_canon in compat:
+        return True
+
+    # Tidy/long format: generic value column (e.g., estimate, val) paired with metric name in row
+    if entry.column_norm in _GENERIC_VALUE_COLUMNS:
+        for row_tok in entry.row_labels:
+            if _canonical_metric(row_tok) in compat:
+                return True
+    return False
+
+
+def index_csv_numbers(csv_targets: list[Path]) -> list[CsvNumberEntry]:
+    """Index numeric cells across CSV files or directories with column and row semantic metadata."""
     csv_files: list[Path] = []
     for target in csv_targets:
         if target.is_file() and target.suffix.lower() == ".csv":
@@ -514,23 +673,40 @@ def index_csv_numbers(csv_targets: list[Path]) -> list[tuple[float, str]]:
         elif target.is_dir():
             csv_files.extend(sorted(target.rglob("*.csv")))
 
-    index: list[tuple[float, str]] = []
+    index: list[CsvNumberEntry] = []
     for csv_path in csv_files:
         try:
             with csv_path.open("r", encoding="utf-8-sig", errors="replace", newline="") as f:
                 reader = csv.DictReader(f)
                 for row_idx, row in enumerate(reader, start=2):
+                    row_labels: list[str] = []
+                    numeric_cells: list[tuple[str, float]] = []
                     for col, raw_val in row.items():
-                        if raw_val is None:
+                        if col is None or raw_val is None:
                             continue
-                        s = str(raw_val).strip().replace(",", ".")
+                        s = str(raw_val).strip()
                         if not s or s.lower() in {"nan", "na", "inf", "-inf"}:
                             continue
+                        num_str = s.replace(",", ".")
                         try:
-                            val = float(s)
-                            index.append((val, f"{csv_path.name}:{col}:L{row_idx}"))
+                            val = float(num_str)
+                            numeric_cells.append((col, val))
                         except ValueError:
-                            continue
+                            tok = _norm_token(s)
+                            if tok:
+                                row_labels.append(tok)
+
+                    labels_tuple = tuple(row_labels)
+                    for col, val in numeric_cells:
+                        index.append(
+                            CsvNumberEntry(
+                                value=val,
+                                origin=f"{csv_path.name}:{col}:L{row_idx}",
+                                column=col,
+                                column_norm=_norm_token(col),
+                                row_labels=labels_tuple,
+                            )
+                        )
         except OSError:
             continue
     return index
@@ -544,10 +720,11 @@ def _parse_reported_num(raw_num: str) -> tuple[float, int]:
 
 
 def _match_against_csv(
+    metric_label: str,
     val: float,
     decimals: int,
     is_pct: bool,
-    csv_index: list[tuple[float, str]],
+    csv_index: list[CsvNumberEntry],
 ) -> tuple[str, str, str]:
     if not csv_index:
         return NO_CSV_PROVIDED, "", ""
@@ -557,29 +734,38 @@ def _match_against_csv(
     if is_pct:
         candidates.append(val / 100.0)
 
-    best_exact: tuple[float, str] | None = None
-    best_round: tuple[float, float, str] | None = None
+    best_bound_exact: tuple[float, str] | None = None
+    best_bound_round: tuple[float, float, str] | None = None
+    best_unbound: tuple[float, float, str] | None = None
 
     for cand in candidates:
         tol_cand = tol_round / 100.0 if (is_pct and cand != val) else tol_round
-        for csv_val, origin in csv_index:
-            diff = abs(cand - csv_val)
-            if diff <= 1e-9:
-                best_exact = (csv_val, origin)
-                break
-            if diff <= tol_cand and (best_round is None or diff < best_round[0]):
-                best_round = (diff, csv_val, origin)
-        if best_exact is not None:
+        for entry in csv_index:
+            diff = abs(cand - entry.value)
+            if diff > tol_cand:
+                continue
+            if _entry_binds_metric(entry, metric_label):
+                if diff <= 1e-9:
+                    best_bound_exact = (entry.value, entry.origin)
+                    break
+                if best_bound_round is None or diff < best_bound_round[0]:
+                    best_bound_round = (diff, entry.value, entry.origin)
+            else:
+                if best_unbound is None or diff < best_unbound[0]:
+                    best_unbound = (diff, entry.value, entry.origin)
+        if best_bound_exact is not None:
             break
 
-    if best_exact is not None:
-        return EXACT_PARITY, f"{best_exact[0]}", best_exact[1]
-    if best_round is not None:
-        return ROUNDING_PARITY, f"{best_round[1]}", best_round[2]
+    if best_bound_exact is not None:
+        return EXACT_PARITY, f"{best_bound_exact[0]}", best_bound_exact[1]
+    if best_bound_round is not None:
+        return ROUNDING_PARITY, f"{best_bound_round[1]}", best_bound_round[2]
+    if best_unbound is not None:
+        return METRIC_BINDING_MISMATCH, f"{best_unbound[1]}", best_unbound[2]
     return ORPHAN_NUMBER, "", ""
 
 
-def audit_body_numbers(body_lines: list[str], csv_index: list[tuple[float, str]]) -> list[dict[str, str]]:
+def audit_body_numbers(body_lines: list[str], csv_index: list[CsvNumberEntry]) -> list[dict[str, str]]:
     """Audit reported statistical metrics and 95% CIs against indexed CSV outputs."""
     findings: list[dict[str, str]] = []
     seen_occurrences: set[tuple[int, str, str]] = set()
@@ -595,7 +781,7 @@ def audit_body_numbers(body_lines: list[str], csv_index: list[tuple[float, str]]
                 if occ_key in seen_occurrences:
                     continue
                 seen_occurrences.add(occ_key)
-                status, csv_match, origin = _match_against_csv(val, dec, False, csv_index)
+                status, csv_match, origin = _match_against_csv(bound_name, val, dec, False, csv_index)
                 findings.append(
                     {
                         "line": str(line_no),
@@ -619,7 +805,7 @@ def audit_body_numbers(body_lines: list[str], csv_index: list[tuple[float, str]]
             if occ_key in seen_occurrences:
                 continue
             seen_occurrences.add(occ_key)
-            status, csv_match, origin = _match_against_csv(val, dec, is_pct, csv_index)
+            status, csv_match, origin = _match_against_csv(label, val, dec, is_pct, csv_index)
             findings.append(
                 {
                     "line": str(line_no),
@@ -692,6 +878,7 @@ def audit_manuscript(
     unused_refs = [r for r in cross_rows if r["status"] == UNUSED_REFERENCE]
     doi_404 = [r for r in doi_rows if r["verification_status"] == INVALID_DOI_404]
     retracted = [r for r in doi_rows if r["verification_status"] == RETRACTED_ARTICLE]
+    binding_mismatches = [r for r in num_rows if r["parity_status"] == METRIC_BINDING_MISMATCH]
     orphan_nums = [r for r in num_rows if r["parity_status"] == ORPHAN_NUMBER]
 
     return {
@@ -705,6 +892,7 @@ def audit_manuscript(
             "unused_refs": len(unused_refs),
             "doi_404": len(doi_404),
             "retracted": len(retracted),
+            "metric_binding_mismatches": len(binding_mismatches),
             "orphan_numbers": len(orphan_nums),
         },
     }
@@ -751,12 +939,14 @@ def main(argv: list[str] | None = None) -> int:
         f"[Audit OK] citations={counts['body_citations']} | references={counts['references']} | "
         f"missing_refs={counts['missing_refs']} | unused_refs={counts['unused_refs']} | "
         f"doi_404={counts['doi_404']} | retracted={counts['retracted']} | "
+        f"binding_mismatches={counts['metric_binding_mismatches']} | "
         f"orphan_numbers={counts['orphan_numbers']} -> {out_dir}"
     )
     has_blocking_issue = (
         counts["missing_refs"] > 0
         or counts["doi_404"] > 0
         or counts["retracted"] > 0
+        or counts["metric_binding_mismatches"] > 0
         or counts["orphan_numbers"] > 0
     )
     return 2 if has_blocking_issue else 0

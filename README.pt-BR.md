@@ -104,7 +104,7 @@ sciresearch-guardrails/
 | `sciresearch-proxy` | `proxy_isolation:main` | Garante fronteiras de isolamento de privacidade no LiteLLM (`assert_zone_isolation`), checagens de hardening e verificação de saúde dos endpoints. |
 | `sciresearch-hygiene` | `release_hygiene:main` | Varre repositórios em busca de caminhos locais, segredos hardcoded, banners decorativos e antipadrões AST; `--strip-comments` comprova invariância AST via SHA-256. |
 | `sciresearch-orchestrate` | `orchestration.project_isolation:main` | Inicializa workspaces isolados por projeto (`PROJECT_MANIFEST.yaml`, `STATE_LOCK.json`, `HANDOFF_STATE.md`), trava `stats/locked_metrics.json` (`0444` + SHA-256) e executa o Pre-flight Gate (`PASS`/`FAILED` + gatilho de handoff em 105K tokens). |
-| `sciresearch-docs-operator` | `orchestration.docs_operator:main` | Executa polling compatível com WSL2 sobre `docs/01_Rascunhos_IN` e registra eventos `DOC_VALIDATED` + SHA-256 em `logs/audit_trail.jsonl` (modo `--once` ou daemon `systemd --user`). |
+| `sciresearch-docs-operator` | `orchestration.docs_operator:main` | Executa polling compatível com WSL2 sobre `docs/01_Rascunhos_IN` e valida a estrutura do arquivo e registra eventos `DOC_DETECTED`, `DOC_STRUCTURE_VALIDATED` ou `DOC_REJECTED` + SHA-256 em `logs/audit_trail.jsonl` (modo `--once` ou daemon `systemd --user`). |
 
 ## Hooks de Ciclo de Vida de Agentes
 

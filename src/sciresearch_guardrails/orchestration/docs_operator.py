@@ -1,17 +1,22 @@
 """Polling document gate operator compatible with WSL2 mounts and native filesystems.
 
 Scans docs/01_Rascunhos_IN without relying on kernel inotify events, computes SHA-256
-fingerprints, and appends deterministic DOC_VALIDATED records to logs/audit_trail.jsonl.
+fingerprints, performs deterministic structural validation per file type, and appends
+DOC_DETECTED, DOC_STRUCTURE_VALIDATED, or DOC_REJECTED records to logs/audit_trail.jsonl.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
+
+from lxml import etree
 
 from sciresearch_guardrails.orchestration.project_isolation import (
     append_audit_event,
@@ -19,6 +24,11 @@ from sciresearch_guardrails.orchestration.project_isolation import (
 )
 
 ALLOWED_EXTENSIONS = {".md", ".txt", ".docx", ".pdf", ".tex", ".csv", ".json"}
+
+DOC_DETECTED = "DOC_DETECTED"
+DOC_STRUCTURE_VALIDATED = "DOC_STRUCTURE_VALIDATED"
+DOC_REJECTED = "DOC_REJECTED"
+_TERMINAL_EVENTS = {DOC_STRUCTURE_VALIDATED, DOC_REJECTED, "DOC_VALIDATED"}
 
 
 def _load_recorded_hashes(audit_log: Path) -> set[tuple[str, str]]:
@@ -33,9 +43,82 @@ def _load_recorded_hashes(audit_log: Path) -> set[tuple[str, str]]:
             rec = json.loads(raw)
         except json.JSONDecodeError:
             continue
-        if rec.get("event") == "DOC_VALIDATED" and rec.get("target") and rec.get("sha256"):
+        if rec.get("event") in _TERMINAL_EVENTS and rec.get("target") and rec.get("sha256"):
             seen.add((str(rec["target"]), str(rec["sha256"])))
     return seen
+
+
+def validate_document_structure(path: Path) -> tuple[bool, str, dict[str, Any]]:
+    """Deterministically validate file structure without external LLM or heavy parser dependencies."""
+    size_bytes = path.stat().st_size
+    ext = path.suffix.lower()
+    meta: dict[str, Any] = {"size_bytes": size_bytes, "extension": ext}
+
+    if size_bytes == 0:
+        return False, "empty_file", meta
+
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(path, "r") as zf:
+                names = zf.namelist()
+                if "word/document.xml" not in names:
+                    return False, "invalid_docx_missing_document_xml", meta
+                parser = etree.XMLParser(resolve_entities=False, no_network=True)
+                etree.fromstring(zf.read("word/document.xml"), parser=parser)
+        except (zipfile.BadZipFile, KeyError, OSError, etree.XMLSyntaxError) as exc:
+            return False, f"invalid_docx_structure:{type(exc).__name__}", meta
+        return True, "ok", meta
+
+    if ext == ".pdf":
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            return False, f"unreadable_file:{type(exc).__name__}", meta
+        if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-2048:]:
+            return False, "invalid_pdf_structure", meta
+        return True, "ok", meta
+
+    if ext == ".json":
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+            json.loads(text)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return False, f"invalid_json_structure:{type(exc).__name__}", meta
+        return True, "ok", meta
+
+    if ext == ".csv":
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            return False, f"unreadable_file:{type(exc).__name__}", meta
+        if b"\x00" in raw:
+            return False, "invalid_csv_binary_nul", meta
+        try:
+            text = raw.decode("utf-8-sig")
+            rows = list(csv.reader(text.splitlines()))
+        except (UnicodeDecodeError, csv.Error) as exc:
+            return False, f"invalid_csv_structure:{type(exc).__name__}", meta
+        non_empty_rows = [r for r in rows if any(cell.strip() for cell in r)]
+        if not non_empty_rows:
+            return False, "empty_csv_content", meta
+        meta["columns"] = len(non_empty_rows[0])
+        meta["rows"] = max(len(non_empty_rows) - 1, 0)
+        return True, "ok", meta
+
+    # Text-based formats: .md, .txt, .tex
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return False, f"unreadable_file:{type(exc).__name__}", meta
+    if b"\x00" in raw:
+        return False, "invalid_text_binary_nul", meta
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        return False, f"invalid_text_encoding:{type(exc).__name__}", meta
+    if not text.strip():
+        return False, "empty_text_content", meta
+    return True, "ok", meta
 
 
 def scan_once(project_dir: Path) -> list[dict[str, Any]]:
@@ -61,15 +144,36 @@ def scan_once(project_dir: Path) -> list[dict[str, Any]]:
         if (rel_target, digest) in seen:
             continue
 
-        record = append_audit_event(
+        size_bytes = candidate.stat().st_size
+        detected_rec = append_audit_event(
             project_dir=project_dir,
-            event_type="DOC_VALIDATED",
+            event_type=DOC_DETECTED,
             target_path=rel_target,
             sha256_hex=digest,
-            details={"size_bytes": candidate.stat().st_size},
+            details={"size_bytes": size_bytes, "extension": candidate.suffix.lower()},
         )
+        emitted.append(detected_rec)
+
+        is_valid, reason, meta = validate_document_structure(candidate)
+        if is_valid:
+            terminal_rec = append_audit_event(
+                project_dir=project_dir,
+                event_type=DOC_STRUCTURE_VALIDATED,
+                target_path=rel_target,
+                sha256_hex=digest,
+                details={**meta, "structure_check": "ok"},
+            )
+        else:
+            terminal_rec = append_audit_event(
+                project_dir=project_dir,
+                event_type=DOC_REJECTED,
+                target_path=rel_target,
+                sha256_hex=digest,
+                details={**meta, "reason": reason},
+            )
+
         seen.add((rel_target, digest))
-        emitted.append(record)
+        emitted.append(terminal_rec)
 
     return emitted
 
@@ -96,7 +200,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.once:
         emitted = scan_once(args.project_dir)
-        print(json.dumps({"validated": len(emitted), "records": emitted}, ensure_ascii=False))
+        validated = sum(1 for r in emitted if r.get("event") == DOC_STRUCTURE_VALIDATED)
+        rejected = sum(1 for r in emitted if r.get("event") == DOC_REJECTED)
+        print(
+            json.dumps(
+                {"validated": validated, "rejected": rejected, "records": emitted},
+                ensure_ascii=False,
+            )
+        )
         return 0
 
     try:

@@ -104,7 +104,7 @@ sciresearch-guardrails/
 | `sciresearch-proxy` | `proxy_isolation:main` | Enforces LiteLLM privacy zone boundaries (`assert_zone_isolation`), hardening checks, and endpoint health verification. |
 | `sciresearch-hygiene` | `release_hygiene:main` | Scans repositories for local paths, hardcoded secrets, decorative banners, and AST anti-patterns; `--strip-comments` verifies SHA-256 AST invariance. |
 | `sciresearch-orchestrate` | `orchestration.project_isolation:main` | Initializes isolated project workspaces (`PROJECT_MANIFEST.yaml`, `STATE_LOCK.json`, `HANDOFF_STATE.md`), locks `stats/locked_metrics.json` (`0444` + SHA-256), and runs the Pre-flight Gate (`PASS`/`FAILED` + 105K token handoff trigger). |
-| `sciresearch-docs-operator` | `orchestration.docs_operator:main` | Runs a WSL2-safe polling document gate over `docs/01_Rascunhos_IN` and records `DOC_VALIDATED` + SHA-256 entries in `logs/audit_trail.jsonl` (supports `--once` or persistent `systemd --user` daemon mode). |
+| `sciresearch-docs-operator` | `orchestration.docs_operator:main` | Runs a WSL2-safe polling document gate over `docs/01_Rascunhos_IN` and validates file structure and records `DOC_DETECTED`, `DOC_STRUCTURE_VALIDATED`, or `DOC_REJECTED` + SHA-256 entries in `logs/audit_trail.jsonl` (supports `--once` or persistent `systemd --user` daemon mode). |
 
 ## Agent Lifecycle Hooks
 

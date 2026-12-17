@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sciresearch-guardrails"
-version = "0.1.0"
-description = "Deterministic zero-token verification, OOXML surgery, and privacy zone isolation for LLM-assisted scientific research."
+version = "0.2.0"
+description = "Deterministic zero-token verification, OOXML surgery, project orchestration isolation, and privacy guardrails for LLM-assisted scientific research."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -19,6 +19,7 @@ keywords = [
   "apa7",
   "privacy-isolation",
   "llm-guardrails",
+  "agent-orchestration",
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -49,6 +50,8 @@ sciresearch-docx = "sciresearch_guardrails.docx_xml:main"
 sciresearch-apa-table = "sciresearch_guardrails.apa_table:main"
 sciresearch-proxy = "sciresearch_guardrails.proxy_isolation:main"
 sciresearch-hygiene = "sciresearch_guardrails.release_hygiene:main"
+sciresearch-orchestrate = "sciresearch_guardrails.orchestration.project_isolation:main"
+sciresearch-docs-operator = "sciresearch_guardrails.orchestration.docs_operator:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

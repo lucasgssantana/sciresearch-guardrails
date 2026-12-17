@@ -1,0 +1,16 @@
+[Unit]
+Description=SciResearch Guardrails Polling Document Operator
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/sciresearch-guardrails
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/sciresearch-guardrails/.venv/bin/sciresearch-docs-operator --project-dir %h/projects/active_project --interval 5
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

@@ -11,11 +11,11 @@
   <strong>English</strong> · <a href="./README.pt-BR.md">PT-BR</a> &nbsp; | &nbsp; <a href="#architecture">Architecture</a> · <a href="#quickstart">Quickstart</a>
 </p>
 
-Deterministic zero-token verification, atomic OOXML surgery, and privacy zone isolation for LLM-assisted scientific research.
+Deterministic zero-token verification, atomic OOXML surgery, project orchestration isolation, and privacy zone guardrails for LLM-assisted scientific research.
 
 ## Overview
 
-`sciresearch-guardrails` moves high-risk verification steps out of probabilistic LLM context windows and into deterministic Python tooling. Instead of spending tokens asking a model to inspect its own citations, check CSV numeric parity, rewrite `.docx` XML safely, or audit repository hygiene, each invariant is enforced locally by typed CLIs, agent lifecycle hooks, and automated test suites.
+`sciresearch-guardrails` moves high-risk verification steps out of probabilistic LLM context windows and into deterministic Python tooling. Instead of spending tokens asking a model to inspect its own citations, check CSV numeric parity, rewrite `.docx` XML safely, enforce per-project metric locks, or audit repository hygiene, each invariant is enforced locally by typed CLIs, polling daemons, agent lifecycle hooks, and automated test suites.
 
 ### The phantom participant
 
@@ -33,19 +33,29 @@ if paper_n != csv_n:
 ```mermaid
 flowchart LR
   subgraph L1["1. Manuscript and Data Integrity"]
-    A["sciresearch-audit\nAPA 7, OpenAlex/CrossRef, CSV Parity"]
-    B["sciresearch-docx\nAtomic OOXML JSON Patching"]
-    C["sciresearch-apa-table\nCSV to APA 7 DOCX and Markdown"]
+    A["sciresearch-audit
+APA 7, OpenAlex/CrossRef, CSV Parity"]
+    B["sciresearch-docx
+Atomic OOXML JSON Patching"]
+    C["sciresearch-apa-table
+CSV to APA 7 DOCX and Markdown"]
   end
 
-  subgraph L2["2. Runtime Isolation and Agent Hooks"]
-    D["sciresearch-proxy\nLiteLLM Zone Isolation"]
-    E["Agent Hooks\nhpc_queue_guard | post_manuscript_audit\nlive_state | context_sentinel"]
+  subgraph L2["2. Runtime Isolation, Orchestration and Hooks"]
+    D["sciresearch-proxy
+LiteLLM Zone Isolation"]
+    O["sciresearch-orchestrate & docs-operator
+Project Isolation, Locked Metrics, Polling Gate"]
+    E["Agent Hooks
+hpc_queue_guard | post_manuscript_audit
+live_state | context_sentinel"]
   end
 
   subgraph L3["3. Release Hygiene and Adversarial QA"]
-    F["sciresearch-hygiene\nPII/Secret Scan and AST-Invariant Strip"]
-    G["Test and Eval Suites\n6 pytest Suites | Promptfoo PC1, NC1..NC3"]
+    F["sciresearch-hygiene
+PII/Secret Scan and AST-Invariant Strip"]
+    G["Test and Eval Suites
+7 pytest Suites | Promptfoo PC1, NC1..NC3"]
   end
 
   L1 --> L2 --> L3
@@ -62,6 +72,7 @@ sciresearch-guardrails/
 │       ├── apa_table.py            # CSV to APA 7 .docx and Markdown table builder
 │       ├── proxy_isolation.py      # LiteLLM privacy zone assertion and healthcheck
 │       ├── release_hygiene.py      # Secret/path/AST scanner with SHA-256 AST invariance
+│       ├── orchestration/          # Project isolation, locked_metrics SHA-256, Pre-flight Gate, polling operator
 │       └── hooks/                  # Agent lifecycle hooks (PreToolUse, PostToolUse, Session)
 ├── tests/
 │   ├── test_manuscript_auditor.py
@@ -69,9 +80,10 @@ sciresearch-guardrails/
 │   ├── test_apa_table.py
 │   ├── test_proxy_isolation.py
 │   ├── test_hooks.py
-│   └── test_release_hygiene.py
+│   ├── test_release_hygiene.py
+│   └── test_orchestration.py
 ├── skills/                         # 5 modular scientific agent skills (Markdown)
-├── templates/                      # Reusable configuration and audit templates
+├── templates/                      # Reusable configuration, systemd units, and audit templates
 ├── evals/                          # Optional Promptfoo adversarial suite (PC1, NC1..NC3)
 ├── .github/                        # CI workflows
 ├── .pre-commit-config.yaml         # Local static analysis and hygiene hooks
@@ -91,6 +103,8 @@ sciresearch-guardrails/
 | `sciresearch-apa-table` | `apa_table:main` | Generates publication-formatted APA 7 tables in `.docx` and Markdown directly from structured CSV outputs. |
 | `sciresearch-proxy` | `proxy_isolation:main` | Enforces LiteLLM privacy zone boundaries (`assert_zone_isolation`), hardening checks, and endpoint health verification. |
 | `sciresearch-hygiene` | `release_hygiene:main` | Scans repositories for local paths, hardcoded secrets, decorative banners, and AST anti-patterns; `--strip-comments` verifies SHA-256 AST invariance. |
+| `sciresearch-orchestrate` | `orchestration.project_isolation:main` | Initializes isolated project workspaces (`PROJECT_MANIFEST.yaml`, `STATE_LOCK.json`, `HANDOFF_STATE.md`), locks `stats/locked_metrics.json` (`0444` + SHA-256), and runs the Pre-flight Gate (`PASS`/`FAILED` + 105K token handoff trigger). |
+| `sciresearch-docs-operator` | `orchestration.docs_operator:main` | Runs a WSL2-safe polling document gate over `docs/01_Rascunhos_IN` and records `DOC_VALIDATED` + SHA-256 entries in `logs/audit_trail.jsonl` (supports `--once` or persistent `systemd --user` daemon mode). |
 
 ## Agent Lifecycle Hooks
 
@@ -139,6 +153,11 @@ mypy src
 
 # 3. Verify repository hygiene locally
 sciresearch-hygiene --verify --target .
+
+# 4. Initialize an isolated project and run Pre-flight Gate
+sciresearch-orchestrate init --base-dir ./projects --project-id pilot_study
+sciresearch-orchestrate preflight --project-dir ./projects/pilot_study
+sciresearch-docs-operator --project-dir ./projects/pilot_study --once
 ```
 
 ## Privacy and Governance Boundary

@@ -110,7 +110,6 @@ class ManuscriptAuditorTests(unittest.TestCase):
             rc_fail = main([str(ms), "--output-dir", str(out_dir), "--offline"])
             self.assertEqual(rc_fail, 2)
 
-
     def test_swapped_wide_and_long_metrics_flagged_as_binding_mismatch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
